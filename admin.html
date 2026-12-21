@@ -69,6 +69,30 @@
         </button>
       </div>
 
+      <!-- App Update & Notice Control -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center"><i data-lucide="refresh-cw" class="w-4 h-4"></i></div>
+            <div>
+              <h2 class="font-bold text-sm text-slate-900 leading-tight">অ্যাপ আপডেট ও নোটিশ কন্ট্রোল</h2>
+              <p class="text-[11px] text-slate-500">GitHub আপডেট করার পর এখান থেকে সবার ফোনে আপডেট নোটিশ পাঠান</p>
+            </div>
+          </div>
+          <span id="liveVersionBadge" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">বর্তমান: v2</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="updVersionInput" type="text" placeholder="নতুন ভার্সন (যেমন: v3)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <input id="updMsgInput" type="text" placeholder="নোটিশ (যেমন: নতুন ফিচার এসেছে, আপডেট করুন)" class="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span id="updLastSent" class="text-[11px] text-slate-400">এখনো কোনো আপডেট নোটিশ পাঠানো হয়নি।</span>
+          <button id="sendUpdateNoticeBtn" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> সবার ফোনে আপডেট পাঠান
+          </button>
+        </div>
+      </div>
+
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
@@ -334,6 +358,44 @@
           });
         });
       }
+
+      // App Update Notice Control
+      function loadUpdateControl() {
+        db.collection('admin_settings').doc('app_update').onSnapshot((snap) => {
+          if (!snap.exists) return;
+          const u = snap.data() || {};
+          const ver = u.version || 'v2';
+          document.getElementById('liveVersionBadge').textContent = `বর্তমান: ${ver}`;
+          if (!document.getElementById('updVersionInput').value) {
+            document.getElementById('updVersionInput').value = ver;
+          }
+          if (!document.getElementById('updMsgInput').value && u.message) {
+            document.getElementById('updMsgInput').value = u.message;
+          }
+          if (u.updatedAt) {
+            document.getElementById('updLastSent').textContent = `সর্বশেষ পাঠানো হয়েছে: ${formatTime(u.updatedAt)}`;
+          }
+        }, () => {});
+      }
+
+      document.getElementById('sendUpdateNoticeBtn').addEventListener('click', () => {
+        const version = document.getElementById('updVersionInput').value.trim();
+        const message = document.getElementById('updMsgInput').value.trim() || 'নতুন ফিচার ও উন্নতি পেতে এখনই অ্যাপটি আপডেট করুন। আপনার কোনো ডেটা মুছবে না।';
+        if (!version) { showToast('নতুন ভার্সন নম্বর লিখুন (যেমন: v3)', true); return; }
+        db.collection('admin_settings').doc('app_update').set({
+          version,
+          message,
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).then(() => {
+          showToast(`সবার ফোনে আপডেট (${version}) নোটিশ পাঠানো হয়েছে!`);
+        }).catch(() => showToast('আপডেট নোটিশ পাঠানো যায়নি', true));
+      });
+
+      const _origStartListening = startListening;
+      startListening = function () {
+        _origStartListening();
+        loadUpdateControl();
+      };
 
       document.getElementById('searchInput').addEventListener('input', render);
       document.getElementById('statusFilter').addEventListener('change', render);

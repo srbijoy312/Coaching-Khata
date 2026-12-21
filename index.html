@@ -91,6 +91,26 @@
     </div>
   </div>
 
+  <!-- APP UPDATE NOTIFICATION MODAL -->
+  <div id="updateModal" class="hidden fixed inset-0 z-[190] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-6 text-center shadow-2xl fade-in">
+      <div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto mb-3">
+        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      </div>
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 text-xs font-bold mb-2">
+        নতুন আপডেট • <span id="updateVersionBadge">v3</span>
+      </div>
+      <h3 class="text-lg font-bold text-slate-900 mb-1.5">নতুন ভার্সন এসেছে!</h3>
+      <p id="updateMessageText" class="text-sm text-slate-600 leading-relaxed mb-4">
+        নতুন ফিচার ও উন্নতি পেতে এখনই অ্যাপটি আপডেট করুন। আপনার কোনো ডেটা মুছবে না।
+      </p>
+      <div class="flex gap-2">
+        <button type="button" id="laterUpdateBtn" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50">পরে</button>
+        <button type="button" id="doUpdateNowBtn" class="flex-1 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm">এখনই আপডেট</button>
+      </div>
+    </div>
+  </div>
+
   <!-- AUTH SCREEN -->
   <div id="authScreen" class="h-[100dvh] lg:h-auto lg:min-h-screen overflow-y-auto lg:overflow-visible flex flex-col lg:flex-row bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-900">
     <!-- Left Intro -->
@@ -2231,6 +2251,37 @@
         }).catch(() => {});
       }
 
+      const APP_VERSION = 'v2';
+      let updateUnsub = null;
+      let latestDismissedVersion = '';
+
+      function forceAppUpdate() {
+        const btn = document.getElementById('doUpdateNowBtn');
+        if (btn) { btn.textContent = 'আপডেট হচ্ছে...'; btn.disabled = true; }
+        const finish = () => { window.location.href = window.location.pathname + '?v=' + Date.now(); };
+        if ('caches' in window) {
+          caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => {
+            if ('serviceWorker' in navigator) {
+              navigator.serviceWorker.getRegistrations().then((regs) => {
+                Promise.all(regs.map((r) => r.update())).finally(finish);
+              }).catch(finish);
+            } else {
+              finish();
+            }
+          }).catch(finish);
+        } else {
+          finish();
+        }
+      }
+
+      const doUpdateBtn = document.getElementById('doUpdateNowBtn');
+      if (doUpdateBtn) doUpdateBtn.addEventListener('click', forceAppUpdate);
+      const laterUpdateBtn = document.getElementById('laterUpdateBtn');
+      if (laterUpdateBtn) laterUpdateBtn.addEventListener('click', () => {
+        latestDismissedVersion = document.getElementById('updateVersionBadge').textContent || '';
+        document.getElementById('updateModal').classList.add('hidden');
+      });
+
       function startAccessListener() {
         if (!db) return;
         if (accessUnsub) { try { accessUnsub(); } catch (e) {} }
@@ -2238,6 +2289,17 @@
           if (!snap.exists) return;
           const d = snap.data() || {};
           applyAccessStatus(d.status === 'blocked' ? 'blocked' : 'active', d.blockReason || '');
+        }, () => {});
+
+        if (updateUnsub) { try { updateUnsub(); } catch (e) {} }
+        updateUnsub = db.collection('admin_settings').doc('app_update').onSnapshot((snap) => {
+          if (!snap.exists) return;
+          const u = snap.data() || {};
+          const remoteVer = String(u.version || '').trim();
+          if (!remoteVer || remoteVer === APP_VERSION || remoteVer === latestDismissedVersion) return;
+          document.getElementById('updateVersionBadge').textContent = remoteVer;
+          document.getElementById('updateMessageText').textContent = u.message || 'নতুন ফিচার ও উন্নতি পেতে এখনই অ্যাপটি আপডেট করুন। আপনার কোনো ডেটা মুছবে না।';
+          document.getElementById('updateModal').classList.remove('hidden');
         }, () => {});
       }
 
