@@ -17,7 +17,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -66,6 +68,28 @@
 
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto z-[100] flex flex-col gap-2 pointer-events-none max-w-sm ml-auto"></div>
+
+  <!-- ACCESS LOCK SCREEN (Controlled remotely by Admin Device A) -->
+  <div id="accessLockScreen" class="hidden fixed inset-0 z-[200] bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white flex items-center justify-center p-5">
+    <div class="w-full max-w-sm bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-6 text-center shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8 text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2 class="text-xl font-bold mb-2">অ্যাক্সেস সাময়িকভাবে বন্ধ</h2>
+      <p id="lockReasonText" class="text-sm text-teal-100/90 leading-relaxed mb-4">
+        অ্যাডমিন আপনার এই ডিভাইসের অ্যাক্সেস সাময়িকভাবে বন্ধ করে রেখেছেন।
+      </p>
+      <div class="bg-emerald-500/15 border border-emerald-400/25 rounded-2xl p-3 text-xs text-emerald-100 leading-relaxed mb-5">
+        নিশ্চিন্ত থাকুন—আপনার সকল ছাত্র, হাজিরা ও বেতনের তথ্য এই ফোনে সম্পূর্ণ নিরাপদে সংরক্ষিত আছে। অ্যাক্সেস চালু করলেই আগের জায়গা থেকে আবার শুরু হবে।
+      </div>
+      <div class="text-[11px] text-teal-200/70 mb-4">
+        ডিভাইস আইডি: <span id="lockDeviceId" class="font-mono text-white"></span>
+      </div>
+      <button type="button" id="recheckAccessBtn" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold transition">
+        আবার চেক করুন
+      </button>
+    </div>
+  </div>
 
   <!-- AUTH SCREEN -->
   <div id="authScreen" class="h-[100dvh] lg:h-auto lg:min-h-screen overflow-y-auto lg:overflow-visible flex flex-col lg:flex-row bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-900">
@@ -2114,7 +2138,137 @@
         // Pre-seed demo so users who type 01711000000 / demo also succeed
         seedDemoAccount();
       }
+      // === FIREBASE REMOTE ACCESS CONTROL ===
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAjvLPN8DeEUNKT4TZ9Seu7cUEfy75e_3U",
+        authDomain: "coaching-khata-509e6.firebaseapp.com",
+        projectId: "coaching-khata-509e6",
+        storageBucket: "coaching-khata-509e6.firebasestorage.app",
+        messagingSenderId: "24349237299",
+        appId: "1:24349237299:web:fc4315a573885721114346"
+      };
+      const DEVICE_ID_KEY = 'coaching_khata_device_id_v1';
+      const ACCESS_CACHE_KEY = 'coaching_khata_access_status_v1';
+
+      function getDeviceId() {
+        let id = safeGet(DEVICE_ID_KEY);
+        if (!id) {
+          id = 'DEV-' + Math.random().toString(36).slice(2, 7).toUpperCase() + '-' + Date.now().toString(36).slice(-4).toUpperCase();
+          safeSet(DEVICE_ID_KEY, id);
+        }
+        return id;
+      }
+
+      function getDeviceLabel() {
+        const ua = navigator.userAgent || '';
+        if (/android/i.test(ua)) return 'Android ফোন';
+        if (/iphone|ipad|ipod/i.test(ua)) return 'iPhone / iPad';
+        if (/windows/i.test(ua)) return 'Windows PC';
+        if (/macintosh/i.test(ua)) return 'Mac';
+        return 'Web ডিভাইস';
+      }
+
+      let db = null;
+      let accessUnsub = null;
+      const DEVICE_ID = getDeviceId();
+
+      function applyAccessStatus(status, reason) {
+        const lockEl = document.getElementById('accessLockScreen');
+        const idEl = document.getElementById('lockDeviceId');
+        const reasonEl = document.getElementById('lockReasonText');
+        if (idEl) idEl.textContent = DEVICE_ID;
+        if (status === 'blocked') {
+          safeSet(ACCESS_CACHE_KEY, 'blocked');
+          if (reasonEl && reason) reasonEl.textContent = reason;
+          if (lockEl) lockEl.classList.remove('hidden');
+        } else {
+          safeSet(ACCESS_CACHE_KEY, 'active');
+          if (lockEl) lockEl.classList.add('hidden');
+        }
+      }
+
+      function initFirebaseControl() {
+        // Apply last known status immediately so blocked devices stay locked offline
+        if (safeGet(ACCESS_CACHE_KEY) === 'blocked') {
+          applyAccessStatus('blocked');
+        }
+        try {
+          if (!window.firebase) return;
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          db = firebase.firestore();
+          syncDeviceToCloud();
+          startAccessListener();
+        } catch (e) {}
+      }
+
+      function syncDeviceToCloud() {
+        if (!db) return;
+        const ref = db.collection('app_users').doc(DEVICE_ID);
+        const nowStr = new Date().toISOString();
+        const payload = {
+          deviceId: DEVICE_ID,
+          deviceLabel: getDeviceLabel(),
+          lastSeen: nowStr,
+        };
+        if (currentUser) {
+          payload.phone = currentUser.phone || '';
+          payload.coachingName = (currentUser.profile && currentUser.profile.coachingName) || '';
+          payload.ownerName = (currentUser.profile && currentUser.profile.ownerName) || '';
+          payload.studentCount = (currentUser.data && Array.isArray(currentUser.data.students)) ? currentUser.data.students.length : 0;
+        }
+        ref.get().then((snap) => {
+          if (!snap.exists) {
+            ref.set({
+              ...payload,
+              status: 'active',
+              createdAt: nowStr,
+              adminNote: ''
+            }, { merge: true }).catch(() => {});
+          } else {
+            // Never overwrite existing status set by Admin
+            ref.set(payload, { merge: true }).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+
+      function startAccessListener() {
+        if (!db) return;
+        if (accessUnsub) { try { accessUnsub(); } catch (e) {} }
+        accessUnsub = db.collection('app_users').doc(DEVICE_ID).onSnapshot((snap) => {
+          if (!snap.exists) return;
+          const d = snap.data() || {};
+          applyAccessStatus(d.status === 'blocked' ? 'blocked' : 'active', d.blockReason || '');
+        }, () => {});
+      }
+
+      const recheckBtn = document.getElementById('recheckAccessBtn');
+      if (recheckBtn) {
+        recheckBtn.addEventListener('click', () => {
+          if (!db) { initFirebaseControl(); return; }
+          db.collection('app_users').doc(DEVICE_ID).get().then((snap) => {
+            if (!snap.exists) { applyAccessStatus('active'); return; }
+            const d = snap.data() || {};
+            applyAccessStatus(d.status === 'blocked' ? 'blocked' : 'active', d.blockReason || '');
+            if (d.status !== 'blocked') showToast('অ্যাক্সেস চালু হয়েছে!');
+            else showToast('এখনো বন্ধ আছে', 'error');
+          }).catch(() => showToast('ইন্টারনেট সংযোগ চেক করুন', 'error'));
+        });
+      }
+
+      // Hook into persistCurrentUser & loginSuccess so student counts/coaching names stay synced
+      const _origPersist = persistCurrentUser;
+      persistCurrentUser = function () {
+        _origPersist();
+        syncDeviceToCloud();
+      };
+      const _origLoginSuccess = loginSuccess;
+      loginSuccess = function (user) {
+        _origLoginSuccess(user);
+        syncDeviceToCloud();
+      };
+
       init();
+      initFirebaseControl();
 
       // Register Service Worker when hosted on HTTPS / localhost (GitHub Pages PWA)
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

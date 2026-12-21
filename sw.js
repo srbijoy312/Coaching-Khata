@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coaching-khata-v1';
+const CACHE_NAME = 'coaching-khata-v2';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -25,15 +25,18 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = event.request.url;
+  // Never cache Firebase / Firestore / Admin calls
+  if (url.includes('firestore.googleapis.com') || url.includes('firebase') || url.includes('admin.html')) {
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => caches.match('./index.html'));
-    })
+    fetch(event.request).then((response) => {
+      if (response && response.status === 200 && response.type === 'basic') {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      }
+      return response;
+    }).catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
   );
 });

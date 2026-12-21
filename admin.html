@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>কোচিং খাতা — অ্যাডমিন কন্ট্রোল প্যানেল</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    body { font-family: 'Noto Sans Bengali', 'Inter', system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 right-4 left-4 sm:left-auto max-w-sm ml-auto z-50 hidden px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-teal-800"></div>
+
+  <!-- PIN LOGIN SCREEN -->
+  <div id="pinScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-teal-900 to-slate-900">
+    <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="shield-check" class="w-6 h-6"></i>
+      </div>
+      <h1 class="text-xl font-bold text-center text-slate-900">অ্যাডমিন প্যানেল</h1>
+      <p class="text-xs text-slate-500 text-center mt-1 mb-5">শুধু ডিভাইস A (মালিক) এর জন্য</p>
+      <form id="pinForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">অ্যাডমিন পিন দিন</label>
+          <input id="pinInput" type="password" inputmode="numeric" required placeholder="পিন লিখুন (ডিফল্ট: 1234)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center text-lg tracking-widest focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <p id="pinError" class="hidden text-xs text-rose-600 text-center bg-rose-50 py-2 rounded-lg"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">প্রবেশ করুন</button>
+      </form>
+      <p class="text-[11px] text-slate-400 text-center mt-4">ভেতরে ঢুকে পিন পরিবর্তন করতে পারবেন।</p>
+    </div>
+  </div>
+
+  <!-- ADMIN DASHBOARD -->
+  <div id="adminApp" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight">কোচিং খাতা — অ্যাডমিন</h1>
+          <p class="text-[11px] text-slate-500">লাইভ ডিভাইস কন্ট্রোল (Device A)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="changePinBtn" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">পিন বদলান</button>
+        <button id="lockAdminBtn" class="p-2 rounded-xl text-rose-600 hover:bg-rose-50" title="লগআউট"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-4">
+      <!-- Share Link Box -->
+      <div class="bg-teal-800 text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs text-teal-200 font-medium">অন্য ডিভাইসে শেয়ার করার অ্যাপ লিংক</div>
+          <div id="shareUrlText" class="text-sm font-semibold truncate mt-0.5">লোড হচ্ছে...</div>
+        </div>
+        <button id="copyShareBtn" class="shrink-0 px-4 py-2 rounded-xl bg-white text-teal-800 text-xs font-bold hover:bg-teal-50 flex items-center justify-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> লিংক কপি করুন
+        </button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+          <div class="text-xs text-slate-500">মোট ডিভাইস</div>
+          <div id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">০</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 shadow-sm">
+          <div class="text-xs text-emerald-700">সক্রিয় (Active)</div>
+          <div id="kpiActive" class="text-2xl font-bold text-emerald-700 mt-1">০</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-100 rounded-2xl p-4 shadow-sm">
+          <div class="text-xs text-rose-700">বন্ধ (Blocked)</div>
+          <div id="kpiBlocked" class="text-2xl font-bold text-rose-700 mt-1">০</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-100 rounded-2xl p-4 shadow-sm">
+          <div class="text-xs text-sky-700">মোট ছাত্র (সকল)</div>
+          <div id="kpiStudents" class="text-2xl font-bold text-sky-700 mt-1">০</div>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex flex-col sm:flex-row gap-2.5 shadow-sm">
+        <input id="searchInput" type="text" placeholder="কোচিংয়ের নাম, মোবাইল বা ডিভাইস আইডি দিয়ে খুঁজুন..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        <select id="statusFilter" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm sm:w-44 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <option value="all">সকল স্ট্যাটাস</option>
+          <option value="active">সক্রিয় (Active)</option>
+          <option value="blocked">বন্ধ (Blocked)</option>
+        </select>
+      </div>
+
+      <!-- Device List -->
+      <div id="usersList" class="space-y-3">
+        <div class="text-center py-10 text-sm text-slate-400">Firebase থেকে ডেটা লোড হচ্ছে...</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Change PIN Modal -->
+  <div id="changePinModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h3 class="font-bold text-slate-900 mb-3">নতুন অ্যাডমিন পিন সেট করুন</h3>
+      <input id="newPinInput" type="password" inputmode="numeric" minlength="4" placeholder="কমপক্ষে ৪ সংখ্যার নতুন পিন" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+      <div class="flex justify-end gap-2">
+        <button id="cancelPinBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">বাতিল</button>
+        <button id="savePinBtn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">সংরক্ষণ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Modal -->
+  <div id="noteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h3 class="font-bold text-slate-900 mb-1">ব্যক্তিগত নোট লিখুন</h3>
+      <p id="noteDeviceTitle" class="text-xs text-slate-500 mb-3"></p>
+      <input id="noteInput" type="text" placeholder="যেমন: জানুয়ারি পেমেন্ট ক্লিয়ার" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+      <div class="flex justify-end gap-2">
+        <button id="cancelNoteBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">বাতিল</button>
+        <button id="saveNoteBtn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">সেভ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyAjvLPN8DeEUNKT4TZ9Seu7cUEfy75e_3U",
+        authDomain: "coaching-khata-509e6.firebaseapp.com",
+        projectId: "coaching-khata-509e6",
+        storageBucket: "coaching-khata-509e6.firebasestorage.app",
+        messagingSenderId: "24349237299",
+        appId: "1:24349237299:web:fc4315a573885721114346"
+      };
+
+      const DEFAULT_PIN = '1234';
+      const bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+      const toBn = (v) => String(v).replace(/\d/g, d => bnDigits[d]);
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+      function showToast(msg, isErr = false) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = `fixed top-4 right-4 left-4 sm:left-auto max-w-sm ml-auto z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${isErr ? 'bg-rose-600' : 'bg-teal-800'}`;
+        setTimeout(() => t.classList.add('hidden'), 2600);
+      }
+
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      const db = firebase.firestore();
+      let adminPin = DEFAULT_PIN;
+      let allUsers = [];
+      let unsub = null;
+      let editingNoteId = null;
+
+      // Load custom admin PIN if saved in Firestore
+      db.collection('admin_settings').doc('config').get().then(snap => {
+        if (snap.exists && snap.data().pin) adminPin = String(snap.data().pin);
+      }).catch(() => {});
+
+      // Share link text
+      const shareUrl = location.href.replace(/admin\.html.*$/i, 'index.html');
+      document.getElementById('shareUrlText').textContent = shareUrl;
+      document.getElementById('copyShareBtn').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => showToast('লিংক কপি হয়েছে!')).catch(() => showToast('কপি করা যায়নি', true));
+        } else {
+          const inp = document.createElement('input');
+          inp.value = shareUrl;
+          document.body.appendChild(inp);
+          inp.select();
+          document.execCommand('copy');
+          inp.remove();
+          showToast('লিংক কপি হয়েছে!');
+        }
+      });
+
+      document.getElementById('pinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('pinInput').value.trim();
+        if (val !== adminPin) {
+          const err = document.getElementById('pinError');
+          err.textContent = 'পিন সঠিক নয়! আবার চেষ্টা করুন।';
+          err.classList.remove('hidden');
+          return;
+        }
+        document.getElementById('pinError').classList.add('hidden');
+        document.getElementById('pinScreen').classList.add('hidden');
+        document.getElementById('adminApp').classList.remove('hidden');
+        startListening();
+      });
+
+      document.getElementById('lockAdminBtn').addEventListener('click', () => {
+        if (unsub) { unsub(); unsub = null; }
+        document.getElementById('pinInput').value = '';
+        document.getElementById('adminApp').classList.add('hidden');
+        document.getElementById('pinScreen').classList.remove('hidden');
+      });
+
+      // Change PIN
+      document.getElementById('changePinBtn').addEventListener('click', () => {
+        document.getElementById('newPinInput').value = '';
+        document.getElementById('changePinModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelPinBtn').addEventListener('click', () => document.getElementById('changePinModal').classList.add('hidden'));
+      document.getElementById('savePinBtn').addEventListener('click', () => {
+        const np = document.getElementById('newPinInput').value.trim();
+        if (np.length < 4) { showToast('কমপক্ষে ৪ সংখ্যার পিন দিন', true); return; }
+        db.collection('admin_settings').doc('config').set({ pin: np }, { merge: true }).then(() => {
+          adminPin = np;
+          document.getElementById('changePinModal').classList.add('hidden');
+          showToast('নতুন পিন সেভ হয়েছে!');
+        }).catch(() => showToast('পিন সেভ করতে সমস্যা হয়েছে', true));
+      });
+
+      // Note Modal
+      document.getElementById('cancelNoteBtn').addEventListener('click', () => document.getElementById('noteModal').classList.add('hidden'));
+      document.getElementById('saveNoteBtn').addEventListener('click', () => {
+        if (!editingNoteId) return;
+        const note = document.getElementById('noteInput').value.trim();
+        db.collection('app_users').doc(editingNoteId).set({ adminNote: note }, { merge: true }).then(() => {
+          document.getElementById('noteModal').classList.add('hidden');
+          showToast('নোট সেভ হয়েছে!');
+        }).catch(() => showToast('নোট সেভ হয়নি', true));
+      });
+
+      function formatTime(iso) {
+        if (!iso) return 'অজানা';
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' });
+        } catch (e) { return iso.slice(0, 16); }
+      }
+
+      function startListening() {
+        if (unsub) unsub();
+        unsub = db.collection('app_users').onSnapshot((snapshot) => {
+          allUsers = [];
+          snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
+          allUsers.sort((a, b) => (b.lastSeen || '').localeCompare(a.lastSeen || ''));
+          render();
+        }, (err) => {
+          document.getElementById('usersList').innerHTML = `<div class="bg-rose-50 text-rose-700 border border-rose-200 rounded-2xl p-5 text-sm text-center">Firestore কানেক্ট করা যায়নি। নিশ্চিত করুন Firestore Database <strong>Test mode</strong> এ চালু আছে।</div>`;
+        });
+      }
+
+      function render() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const stFilter = document.getElementById('statusFilter').value;
+
+        const activeCount = allUsers.filter(u => u.status !== 'blocked').length;
+        const blockedCount = allUsers.filter(u => u.status === 'blocked').length;
+        const totalStudents = allUsers.reduce((sum, u) => sum + Number(u.studentCount || 0), 0);
+
+        document.getElementById('kpiTotal').textContent = toBn(allUsers.length);
+        document.getElementById('kpiActive').textContent = toBn(activeCount);
+        document.getElementById('kpiBlocked').textContent = toBn(blockedCount);
+        document.getElementById('kpiStudents').textContent = toBn(totalStudents);
+
+        const filtered = allUsers.filter(u => {
+          const isBlocked = u.status === 'blocked';
+          if (stFilter === 'active' && isBlocked) return false;
+          if (stFilter === 'blocked' && !isBlocked) return false;
+          const hay = `${u.coachingName || ''} ${u.ownerName || ''} ${u.phone || ''} ${u.deviceId || ''} ${u.adminNote || ''}`.toLowerCase();
+          return !q || hay.includes(q);
+        });
+
+        const container = document.getElementById('usersList');
+        if (!filtered.length) {
+          container.innerHTML = '<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-sm text-slate-500">এখনো কোনো ডিভাইস পাওয়া যায়নি।</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(u => {
+          const isBlocked = u.status === 'blocked';
+          return `
+            <div class="bg-white border ${isBlocked ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200'} rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-bold text-slate-900 text-sm sm:text-base">${esc(u.coachingName || 'নতুন ডিভাইস (লগইন হয়নি)')}</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isBlocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                    ${isBlocked ? 'বন্ধ (Blocked)' : 'সক্রিয় (Active)'}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                  ${u.ownerName ? `<span>মালিক: <strong>${esc(u.ownerName)}</strong></span>` : ''}
+                  ${u.phone ? `<a href="tel:${esc(u.phone)}" class="text-teal-700 font-semibold hover:underline">${esc(u.phone)}</a>` : ''}
+                  <span>ডিভাইস: ${esc(u.deviceLabel || 'ফোন')}</span>
+                  <span>ছাত্র: <strong>${toBn(u.studentCount || 0)} জন</strong></span>
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  আইডি: <span class="font-mono">${esc(u.deviceId || u.id)}</span> • শেষ সক্রিয়: ${esc(formatTime(u.lastSeen))}
+                </div>
+                ${u.adminNote ? `<div class="inline-block mt-1 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">নোট: ${esc(u.adminNote)}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button data-note="${u.id}" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">নোট</button>
+                <button data-toggle="${u.id}" data-next="${isBlocked ? 'active' : 'blocked'}" class="px-4 py-2 rounded-xl text-xs font-bold text-white transition ${isBlocked ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}">
+                  ${isBlocked ? 'চালু করুন' : 'বন্ধ করুন'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-toggle]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-toggle');
+            const next = btn.getAttribute('data-next');
+            db.collection('app_users').doc(id).set({ status: next }, { merge: true }).then(() => {
+              showToast(next === 'blocked' ? 'ডিভাইসটি বন্ধ করা হয়েছে (ডেটা অক্ষত থাকবে)' : 'ডিভাইসটি আবার চালু করা হয়েছে!');
+            }).catch(() => showToast('আপডেট করা যায়নি', true));
+          });
+        });
+
+        container.querySelectorAll('[data-note]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-note');
+            const u = allUsers.find(x => x.id === id);
+            editingNoteId = id;
+            document.getElementById('noteDeviceTitle').textContent = (u && (u.coachingName || u.deviceId)) || id;
+            document.getElementById('noteInput').value = (u && u.adminNote) || '';
+            document.getElementById('noteModal').classList.remove('hidden');
+          });
+        });
+      }
+
+      document.getElementById('searchInput').addEventListener('input', render);
+      document.getElementById('statusFilter').addEventListener('change', render);
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
