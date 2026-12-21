@@ -127,7 +127,7 @@
 
       <div class="my-8 lg:my-0 max-w-lg">
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-teal-100 mb-4">
-          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> মোবাইল-ফ্রেন্ডলি ও APK রূপান্তরযোগ্য
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> মোবাইল-ফ্রেন্ডলি ও সহজ ব্যবহার
         </span>
         <h2 class="text-2xl sm:text-4xl font-bold leading-snug mb-3">
           খাতা-কলমের বদলে আপনার কোচিং সেন্টার চালান স্মার্টভাবে
@@ -155,7 +155,7 @@
       </div>
 
       <p class="text-xs text-teal-200/70 hidden lg:block">
-        ডেটা ব্যাকআপ (JSON/CSV) ও PWA-to-APK গাইড অ্যাপের ভেতরেই দেওয়া আছে।
+        যেকোনো সময় ডেটা ব্যাকআপ (JSON/CSV) করার সুবিধা অ্যাপের ভেতরেই আছে।
       </p>
     </div>
 
@@ -264,7 +264,7 @@
           <i data-lucide="layers" class="w-4.5 h-4.5"></i> ব্যাচ ম্যানেজমেন্ট
         </button>
         <button data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
-          <i data-lucide="smartphone" class="w-4.5 h-4.5"></i> ব্যাকআপ ও APK গাইড
+          <i data-lucide="smartphone" class="w-4.5 h-4.5"></i> সেটিংস ও ব্যাকআপ
         </button>
       </nav>
 
@@ -362,8 +362,8 @@
             <button type="button" data-goto="settings" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl p-3 sm:p-4 text-left transition shadow-sm flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
               <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><i data-lucide="download" class="w-5 h-5"></i></div>
               <div>
-                <div class="font-semibold text-xs sm:text-sm">APK ও ব্যাকআপ</div>
-                <div class="text-[10px] sm:text-xs text-slate-500 hidden sm:block">ফোনে অ্যাপ বানান</div>
+                <div class="font-semibold text-xs sm:text-sm">ব্যাকআপ ও সেটিংস</div>
+                <div class="text-[10px] sm:text-xs text-slate-500 hidden sm:block">ডেটা সেভ ও ট্রান্সফার</div>
               </div>
             </button>
           </div>
@@ -555,39 +555,6 @@
                 <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> ছাত্র তালিকা (CSV / Excel)
               </button>
             </div>
-          </div>
-
-          <!-- PWA to APK Guide -->
-          <div class="bg-gradient-to-br from-teal-900 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 class="font-bold text-base sm:text-lg flex items-center gap-2">
-                  <i data-lucide="smartphone" class="w-5 h-5 text-teal-300"></i> যেভাবে এটি Android App (.apk) বানাবেন
-                </h2>
-                <p class="text-xs text-teal-100/80 mt-0.5">একবার APK বানালেই হোয়াটসঅ্যাপ বা ড্রাইভ লিংকের মাধ্যমে যেকোনো ফোনে ইনস্টল করা যাবে</p>
-              </div>
-              <button type="button" id="downloadManifestBtn" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold flex items-center gap-1.5 shrink-0">
-                <i data-lucide="file-code" class="w-4 h-4"></i> manifest.json ডাউনলোড
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
-              <div class="bg-white/10 rounded-xl p-3.5 border border-white/10">
-                <div class="text-teal-300 font-bold mb-1">ধাপ ১: ফ্রি হোস্টিং</div>
-                <p class="text-teal-50/90 leading-relaxed">এই HTML ফাইলটি <strong>index.html</strong> নাম দিয়ে <strong>manifest.json</strong> এর সাথে Netlify Drop বা GitHub Pages-এ আপলোড করে একটি লাইভ HTTPS লিংক নিন।</p>
-              </div>
-              <div class="bg-white/10 rounded-xl p-3.5 border border-white/10">
-                <div class="text-teal-300 font-bold mb-1">ধাপ ২: APK তৈরি করুন</div>
-                <p class="text-teal-50/90 leading-relaxed"><strong>pwabuilder.com</strong> এ গিয়ে আপনার লাইভ লিংক দিন → <em>Package for Stores</em> → <strong>Android</strong> সিলেক্ট করে সরাসরি <strong>.apk</strong> ফাইল ডাউনলোড করুন।</p>
-              </div>
-              <div class="bg-white/10 rounded-xl p-3.5 border border-white/10">
-                <div class="text-teal-300 font-bold mb-1">ধাপ ৩: অন্য ফোনে শেয়ার</div>
-                <p class="text-teal-50/90 leading-relaxed">ডাউনলোড করা APK ফাইলটি Google Drive বা WhatsApp-এ আপলোড করে লিংক শেয়ার করুন। যেকোনো Android ফোনে সহজেই ইনস্টল হবে।</p>
-              </div>
-            </div>
-            <p class="text-[11px] text-teal-200/80 mt-3">
-              টিপস: সব ফোন থেকে একই লাইভ ডেটা সিঙ্ক করতে চাইলে ভবিষ্যতে Firebase (বিনামূল্যে Spark প্ল্যান) যুক্ত করা যাবে।
-            </p>
           </div>
         </section>
       </main>
@@ -1136,7 +1103,7 @@
         attendance: 'প্রতিদিনের হাজিরা',
         fees: 'বেতন ও ফি ব্যবস্থাপনা',
         batches: 'ব্যাচ ম্যানেজমেন্ট',
-        settings: 'সেটিংস, ব্যাকআপ ও APK গাইড',
+        settings: 'সেটিংস, সেটিংস ও ব্যাকআপ',
       };
 
       function switchView(view) {
@@ -2125,25 +2092,6 @@
         showToast('CSV ফাইল ডাউনলোড হয়েছে');
       });
 
-      document.getElementById('downloadManifestBtn').addEventListener('click', () => {
-        const manifest = {
-          name: currentUser.profile.coachingName || 'কোচিং খাতা',
-          short_name: 'কোচিং খাতা',
-          description: 'ছাত্র-ছাত্রীদের তথ্য, হাজিরা ও মাসিক বেতন ব্যবস্থাপনা অ্যাপ',
-          start_url: './index.html',
-          display: 'standalone',
-          background_color: '#f8fafc',
-          theme_color: '#0f766e',
-          orientation: 'portrait',
-          icons: [
-            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }
-          ]
-        };
-        downloadFile('manifest.json', JSON.stringify(manifest, null, 2), 'application/json');
-        showToast('manifest.json ডাউনলোড হয়েছে');
-      });
-
       // Boot
       function init() {
         if (window.lucide) lucide.createIcons();
@@ -2251,7 +2199,7 @@
         }).catch(() => {});
       }
 
-      const APP_VERSION = 'v2';
+      const APP_VERSION = 'v3';
       let updateUnsub = null;
       let latestDismissedVersion = '';
 
